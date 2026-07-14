@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bilal — On Air</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-void:#0B0A08;
+    --bg-panel:#15130E;
+    --bg-panel-2:#1C1912;
+    --amber:#FFB238;
+    --amber-dim:rgba(255,178,56,0.35);
+    --amber-faint:rgba(255,178,56,0.12);
+    --coral:#FF6B4A;
+    --text-primary:#F5F1E8;
+    --text-dim:#9A9282;
+    --text-faint:#5C5648;
+    --line:rgba(255,178,56,0.14);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--bg-void);
+    color:var(--text-primary);
+    font-family:'Inter',sans-serif;
+    overflow-x:hidden;
+    position:relative;
+  }
+  ::selection{background:var(--amber);color:#0B0A08;}
+
+  /* ---------- background canvas ---------- */
+  #wave-canvas{
+    position:fixed;
+    inset:0;
+    width:100%;
+    height:100%;
+    z-index:0;
+    pointer-events:none;
+  }
+  .scanlines{
+    position:fixed;
+    inset:0;
+    z-index:1;
+    pointer-events:none;
+    background:repeating-linear-gradient(
+      to bottom,
+      rgba(0,0,0,0) 0px,
+      rgba(0,0,0,0) 2px,
+      rgba(0,0,0,0.12) 3px,
+      rgba(0,0,0,0) 4px
+    );
+    opacity:0.35;
+    mix-blend-mode:overlay;
+  }
+  .vignette{
+    position:fixed;
+    inset:0;
+    z-index:1;
+    pointer-events:none;
+    background:radial-gradient(ellipse at center, rgba(0,0,0,0) 40%, rgba(11,10,8,0.75) 100%);
+  }
+
+  /* ---------- tuner nav ---------- */
+  .tuner{
+    position:fixed;
+    top:0; left:0; right:0;
+    z-index:50;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:22px clamp(20px,5vw,64px);
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    letter-spacing:0.08em;
+    backdrop-filter:blur(6px);
+    background:linear-gradient(to bottom, rgba(11,10,8,0.85), rgba(11,10,8,0));
+  }
+  .tuner-mark{
+    color:var(--amber);
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .tuner-dot{
+    width:7px;height:7px;border-radius:50%;
+    background:var(--amber);
+    box-shadow:0 0 8px var(--amber);
+    animation:pulse-dot 1.8s ease-in-out infinite;
+  }
+  @keyframes pulse-dot{
+    0%,100%{opacity:1;}
+    50%{opacity:0.3;}
+  }
+  .tuner-freq{
+    color:var(--text-dim);
+    display:flex;
+    gap:22px;
+  }
+  .tuner-freq span{
+    opacity:0.35;
+    transition:opacity 0.4s ease, color 0.4s ease;
+  }
+  .tuner-freq span.active{
+    opacity:1;
+    color:var(--amber);
+  }
+
+  section{
+    position:relative;
+    z-index:2;
+    padding:0 clamp(20px,6vw,80px);
+  }
+
+  /* ---------- hero ---------- */
+  .hero{
+    min-height:100svh;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:flex-start;
+    max-width:1100px;
+  }
+  .hero-eyebrow{
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    letter-spacing:0.18em;
+    color:var(--amber);
+    text-transform:uppercase;
+    margin-bottom:22px;
+    opacity:0;
+    animation:fade-up 0.8s ease forwards 0.2s;
+  }
+  .hero h1{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:clamp(48px,9vw,120px);
+    line-height:0.98;
+    letter-spacing:-0.02em;
+    color:var(--text-primary);
+    opacity:0;
+    animation:fade-up 0.9s ease forwards 0.4s;
+  }
+  .hero h1 .glow{
+    color:var(--amber);
+    text-shadow:0 0 30px var(--amber-dim);
+  }
+  .hero-sub{
+    margin-top:28px;
+    max-width:560px;
+    font-size:clamp(16px,2vw,19px);
+    line-height:1.6;
+    color:var(--text-dim);
+    opacity:0;
+    animation:fade-up 0.9s ease forwards 0.6s;
+  }
+  .hero-sub b{color:var(--text-primary);font-weight:500;}
+  .hero-cta{
+    margin-top:40px;
+    display:flex;
+    gap:16px;
+    align-items:center;
+    opacity:0;
+    animation:fade-up 0.9s ease forwards 0.8s;
+  }
+  .btn{
+    font-family:'JetBrains Mono',monospace;
+    font-size:13px;
+    letter-spacing:0.05em;
+    padding:14px 26px;
+    border-radius:2px;
+    border:1px solid var(--amber-dim);
+    color:var(--amber);
+    background:var(--amber-faint);
+    cursor:pointer;
+    text-decoration:none;
+    transition:all 0.25s ease;
+    display:inline-block;
+  }
+  .btn:hover{
+    background:var(--amber);
+    color:#0B0A08;
+    box-shadow:0 0 24px var(--amber-dim);
+    transform:translateY(-1px);
+  }
+  .btn.ghost{
+    border-color:var(--line);
+    color:var(--text-dim);
+    background:transparent;
+  }
+  .btn.ghost:hover{
+    border-color:var(--text-dim);
+    color:var(--text-primary);
+    background:transparent;
+    box-shadow:none;
+  }
+  @keyframes fade-up{
+    from{opacity:0;transform:translateY(18px);}
+    to{opacity:1;transform:translateY(0);}
+  }
+
+  .scroll-hint{
+    position:absolute;
+    bottom:36px;
+    left:clamp(20px,6vw,80px);
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    letter-spacing:0.12em;
+    color:var(--text-faint);
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  .scroll-hint::after{
+    content:'';
+    width:1px;height:28px;
+    background:linear-gradient(to bottom, var(--amber-dim), transparent);
+    animation:scroll-move 2s ease-in-out infinite;
+  }
+  @keyframes scroll-move{
+    0%{transform:scaleY(0.3);transform-origin:top;}
+    50%{transform:scaleY(1);transform-origin:top;}
+    100%{transform:scaleY(0.3);transform-origin:bottom;}
+  }
+
+  /* ---------- section shared ---------- */
+  .section-inner{
+    max-width:1100px;
+    margin:0 auto;
+    padding:140px 0;
+  }
+  .section-label{
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    letter-spacing:0.15em;
+    color:var(--amber);
+    text-transform:uppercase;
+    margin-bottom:16px;
+    display:flex;
+    align-items:center;
+    gap:12px;
+  }
+  .section-label::before{
+    content:'';
+    width:24px;height:1px;
+    background:var(--amber-dim);
+  }
+  .section-title{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:600;
+    font-size:clamp(28px,4vw,44px);
+    letter-spacing:-0.01em;
+    margin-bottom:36px;
+    max-width:700px;
+  }
+  .reveal{
+    opacity:0;
+    transform:translateY(24px);
+    transition:opacity 0.8s ease, transform 0.8s ease;
+  }
+  .reveal.in-view{
+    opacity:1;
+    transform:translateY(0);
+  }
+
+  /* ---------- about / transcript ---------- */
+  .transcript{
+    font-family:'JetBrains Mono',monospace;
+    font-size:14px;
+    line-height:1.9;
+    color:var(--text-dim);
+    background:var(--bg-panel);
+    border:1px solid var(--line);
+    border-left:2px solid var(--amber-dim);
+    padding:32px clamp(20px,4vw,44px);
+    max-width:760px;
+    border-radius:2px;
+  }
+  .transcript .line{margin-bottom:4px;}
+  .transcript .tag{color:var(--amber);}
+  .transcript p{
+    font-family:'Inter',sans-serif;
+    font-size:16px;
+    line-height:1.75;
+    color:var(--text-primary);
+    margin:14px 0 22px;
+  }
+  .stat-row{
+    display:flex;
+    gap:40px;
+    margin-top:28px;
+    flex-wrap:wrap;
+  }
+  .stat{
+    font-family:'JetBrains Mono',monospace;
+  }
+  .stat .num{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:28px;
+    font-weight:700;
+    color:var(--amber);
+    display:block;
+  }
+  .stat .lbl{
+    font-size:11px;
+    color:var(--text-faint);
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+  }
+
+  /* ---------- builds grid ---------- */
+  .builds-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(300px, 1fr));
+    gap:1px;
+    background:var(--line);
+    border:1px solid var(--line);
+  }
+  .build-card{
+    background:var(--bg-panel);
+    padding:30px 26px;
+    position:relative;
+    overflow:hidden;
+    transition:background 0.3s ease;
+  }
+  .build-card:hover{
+    background:var(--bg-panel-2);
+  }
+  .build-card:hover .mini-wave path{
+    stroke:var(--amber);
+  }
+  .build-top{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    margin-bottom:18px;
+  }
+  .build-freq{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    color:var(--text-faint);
+    letter-spacing:0.05em;
+  }
+  .build-status{
+    font-family:'JetBrains Mono',monospace;
+    font-size:10px;
+    letter-spacing:0.08em;
+    padding:3px 8px;
+    border-radius:20px;
+    border:1px solid var(--amber-dim);
+    color:var(--amber);
+  }
+  .build-status.dim{
+    border-color:var(--line);
+    color:var(--text-faint);
+  }
+  .build-card h3{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:20px;
+    font-weight:600;
+    margin-bottom:10px;
+  }
+  .build-card p{
+    font-size:14px;
+    line-height:1.6;
+    color:var(--text-dim);
+    margin-bottom:18px;
+  }
+  .build-tags{
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+  }
+  .build-tags span{
+    font-family:'JetBrains Mono',monospace;
+    font-size:10px;
+    letter-spacing:0.05em;
+    color:var(--text-faint);
+    border:1px solid var(--line);
+    padding:3px 9px;
+    border-radius:20px;
+  }
+  .mini-wave{
+    width:100%;
+    height:34px;
+    margin-top:18px;
+    opacity:0.7;
+  }
+  .mini-wave path{
+    stroke:var(--text-faint);
+    stroke-width:1.4;
+    fill:none;
+    transition:stroke 0.3s ease;
+  }
+
+  /* ---------- now playing ---------- */
+  .now-block{
+    background:var(--bg-panel);
+    border:1px solid var(--line);
+    border-radius:2px;
+    padding:clamp(28px,5vw,56px);
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:40px;
+  }
+  @media (max-width:720px){
+    .now-block{grid-template-columns:1fr;}
+  }
+  .now-item{
+    border-top:1px solid var(--line);
+    padding-top:20px;
+  }
+  .now-item .now-head{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:10px;
+  }
+  .now-item .live-dot{
+    width:6px;height:6px;border-radius:50%;
+    background:var(--coral);
+    box-shadow:0 0 6px var(--coral);
+    animation:pulse-dot 1.4s ease-in-out infinite;
+  }
+  .now-item .now-head span{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    letter-spacing:0.1em;
+    color:var(--text-faint);
+    text-transform:uppercase;
+  }
+  .now-item h4{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:19px;
+    font-weight:600;
+    margin-bottom:8px;
+  }
+  .now-item p{
+    font-size:14px;
+    color:var(--text-dim);
+    line-height:1.6;
+  }
+
+  /* ---------- connect ---------- */
+  .connect{
+    text-align:left;
+    padding-bottom:160px;
+  }
+  .connect-title{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:clamp(32px,6vw,64px);
+    letter-spacing:-0.02em;
+    max-width:760px;
+    line-height:1.05;
+    margin-bottom:36px;
+  }
+  .connect-title .glow{color:var(--amber);}
+  .connect-links{
+    display:flex;
+    gap:16px;
+    flex-wrap:wrap;
+  }
+  footer{
+    padding:28px clamp(20px,6vw,80px) 40px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    color:var(--text-faint);
+    display:flex;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:10px;
+    border-top:1px solid var(--line);
+    position:relative;
+    z-index:2;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:0.01ms !important; animation-iteration-count:1 !important; transition-duration:0.01ms !important;}
+  }
+
+  a:focus-visible, button:focus-visible{
+    outline:2px solid var(--amber);
+    outline-offset:2px;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="wave-canvas"></canvas>
+<div class="scanlines"></div>
+<div class="vignette"></div>
+
+<nav class="tuner">
+  <div class="tuner-mark"><span class="tuner-dot"></span> ON AIR</div>
+  <div class="tuner-freq">
+    <span data-freq="88.1">88.1</span>
+    <span data-freq="94.3">94.3</span>
+    <span data-freq="99.7">99.7</span>
+    <span data-freq="103.5">103.5</span>
+    <span data-freq="107.9">107.9</span>
+  </div>
+</nav>
+
+<section class="hero" id="freq-88.1">
+  <div class="hero-eyebrow">Frequency 88.1 — Now Broadcasting</div>
+  <h1>BILAL<br>BUILDS <span class="glow">SIGNAL.</span></h1>
+  <p class="hero-sub">19, South Tangerang. No CS degree, no bootcamp — I learn by shipping. <b>AI bots, games, interactive web.</b> If it can be built and sold, I'm probably already tuning into it.</p>
+  <div class="hero-cta">
+    <a href="#freq-99.7" class="btn">Tune to builds ↓</a>
+    <a href="#freq-107.9" class="btn ghost">Get in touch</a>
+  </div>
+  <div class="scroll-hint">SCROLL TO TUNE</div>
+</section>
+
+<section id="freq-94.3">
+  <div class="section-inner">
+    <div class="section-label">Frequency 94.3 — Transmission</div>
+    <h2 class="section-title reveal">Who's on the other end of this signal.</h2>
+    <div class="transcript reveal">
+      <div class="line"><span class="tag">[REC]</span> log_001.txt</div>
+      <p>Self-taught, fast-taught. I don't wait until I "know how" — I open a blank file and figure it out mid-build. That's how a habit-tracking web app, a tower defense game, a twin-stick shooter, and a handful of AI bots all happened before anyone taught me to code properly.</p>
+      <p>My edge isn't syntax — it's <b>seeing how something should work, then pitching it until someone wants it built.</b> Currently stacking income streams: AI customer service bots and mobile games, one ship at a time.</p>
+      <div class="stat-row">
+        <div class="stat"><span class="num">19</span><span class="lbl">years running</span></div>
+        <div class="stat"><span class="num">0</span><span class="lbl">formal CS training</span></div>
+        <div class="stat"><span class="num">1.5h</span><span class="lbl">nightly build window</span></div>
+        <div class="stat"><span class="num">∞</span><span class="lbl">tabs open right now</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="freq-99.7">
+  <div class="section-inner">
+    <div class="section-label">Frequency 99.7 — Archive</div>
+    <h2 class="section-title reveal">Things I've put on air.</h2>
+    <div class="builds-grid reveal">
+
+      <div class="build-card">
+        <div class="build-top">
+          <span class="build-freq">CH.01</span>
+          <span class="build-status">SHIPPED</span>
+        </div>
+        <h3>Level One</h3>
+        <p>Gamified habit platform for a student community I co-founded — quests, star currency, avatar shop, live leaderboard, and a Hall of Shame nobody wants to be on.</p>
+        <div class="build-tags"><span>WEB APP</span><span>COMMUNITY</span></div>
+        <svg class="mini-wave" viewBox="0 0 300 34" preserveAspectRatio="none"><path d="M0,17 Q15,2 30,17 T60,17 T90,17 T120,17 T150,17 T180,17 T210,17 T240,17 T270,17 T300,17"/></svg>
+      </div>
+
+      <div class="build-card">
+        <div class="build-top">
+          <span class="build-freq">CH.02</span>
+          <span class="build-status">SHIPPED</span>
+        </div>
+        <h3>Neon Siege</h3>
+        <p>Cyberpunk tower defense, browser-based. Seven turret types, boss warnings, a between-wave shop, and a scoreboard that remembers your losses.</p>
+        <div class="build-tags"><span>GAME</span><span>JS CANVAS</span></div>
+        <svg class="mini-wave" viewBox="0 0 300 34" preserveAspectRatio="none"><path d="M0,17 L20,5 L40,29 L60,10 L80,24 L100,5 L120,29 L140,17 L160,5 L180,29 L200,10 L220,24 L240,5 L260,29 L280,17 L300,17"/></svg>
+      </div>
+
+      <div class="build-card">
+        <div class="build-top">
+          <span class="build-freq">CH.03</span>
+          <span class="build-status">SHIPPED</span>
+        </div>
+        <h3>Bullet Rain</h3>
+        <p>Twin-stick military shooter. Five enemy types, per-wave weapon loadouts, combo scoring, minimap, local leaderboard. Multiplayer's the next signal to chase.</p>
+        <div class="build-tags"><span>GAME</span><span>WASD+MOUSE</span></div>
+        <svg class="mini-wave" viewBox="0 0 300 34" preserveAspectRatio="none"><path d="M0,25 Q30,5 60,25 Q90,45 120,25 Q150,5 180,25 Q210,45 240,25 Q270,5 300,25"/></svg>
+      </div>
+
+      <div class="build-card">
+        <div class="build-top">
+          <span class="build-freq">CH.04</span>
+          <span class="build-status dim">IN PROGRESS</span>
+        </div>
+        <h3>AI Customer Bots</h3>
+        <p>Telegram + Botpress builds, ManyChat DM automation on Instagram. Working toward WhatsApp Business API agents alongside my dad's network of early clients.</p>
+        <div class="build-tags"><span>AI</span><span>AUTOMATION</span></div>
+        <svg class="mini-wave" viewBox="0 0 300 34" preserveAspectRatio="none"><path d="M0,17 Q15,2 30,17 T60,17 T90,17 T120,17 T150,17 T180,17 T210,17 T240,17 T270,17 T300,17"/></svg>
+      </div>
+
+      <div class="build-card">
+        <div class="build-top">
+          <span class="build-freq">CH.05</span>
+          <span class="build-status">SHIPPED</span>
+        </div>
+        <h3>Falcon 9 Simulator</h3>
+        <p>2D rocket physics sim in-browser — staged flight, a real camera system, keyboard controls. Built because I wanted to know how it actually works.</p>
+        <div class="build-tags"><span>PHYSICS</span><span>SIM</span></div>
+        <svg class="mini-wave" viewBox="0 0 300 34" preserveAspectRatio="none"><path d="M0,29 L40,29 L40,10 L80,10 L80,20 L120,20 L120,3 L160,3 L160,25 L200,25 L200,12 L240,12 L240,29 L300,29"/></svg>
+      </div>
+
+      <div class="build-card">
+        <div class="build-top">
+          <span class="build-freq">CH.06</span>
+          <span class="build-status">SHIPPED</span>
+        </div>
+        <h3>History &amp; Myth Series</h3>
+        <p>Interactive single-page sites — Greek and Norse mythology, Islamic history — each with its own motion system and geometric visual language, built respectfully.</p>
+        <div class="build-tags"><span>INTERACTIVE</span><span>CANVAS</span></div>
+        <svg class="mini-wave" viewBox="0 0 300 34" preserveAspectRatio="none"><path d="M0,17 Q30,-5 60,17 Q90,39 120,17 Q150,-5 180,17 Q210,39 240,17 Q270,-5 300,17"/></svg>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<section id="freq-103.5">
+  <div class="section-inner">
+    <div class="section-label">Frequency 103.5 — Live</div>
+    <h2 class="section-title reveal">What's on air right now.</h2>
+    <div class="now-block reveal">
+      <div class="now-item">
+        <div class="now-head"><span class="live-dot"></span><span>Building</span></div>
+        <h4>AI customer service bots</h4>
+        <p>Starting on Telegram and Botpress, moving toward WhatsApp Business API. Goal: real paying clients through warm intros first, cold outreach second.</p>
+      </div>
+      <div class="now-item">
+        <div class="now-head"><span class="live-dot"></span><span>Building</span></div>
+        <h4>Mobile games</h4>
+        <p>Taking what I learned shipping browser games and pointing it at mobile — smaller scope, faster ship cycles, real distribution.</p>
+      </div>
+      <div class="now-item">
+        <div class="now-head"><span class="live-dot"></span><span>Learning</span></div>
+        <h4>Selling, not just building</h4>
+        <p>The code was never the hard part. Getting someone to say yes to a first client is what I'm actively getting better at.</p>
+      </div>
+      <div class="now-item">
+        <div class="now-head"><span class="live-dot"></span><span>Running</span></div>
+        <h4>Level One community</h4>
+        <p>Moving the whole thing off WhatsApp group chats and into a proper web app — quests, stars, and all.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="freq-107.9" class="connect">
+  <div class="section-inner" style="padding-bottom:0;">
+    <div class="section-label">Frequency 107.9 — Open Channel</div>
+    <h2 class="connect-title reveal">Got a build, a bot,<br>or a bag to talk about? <span class="glow">Send a signal.</span></h2>
+    <div class="connect-links reveal">
+      <a href="mailto:youremail@example.com" class="btn">Email me ↗</a>
+      <a href="#" class="btn ghost">Telegram</a>
+      <a href="#" class="btn ghost">Instagram</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <span>BILAL // SOUTH TANGERANG, ID</span>
+  <span>SIGNAL STRENGTH: STRONG</span>
+</footer>
+
+<script>
+// ---------- animated waveform background ----------
+const canvas = document.getElementById('wave-canvas');
+const ctx = canvas.getContext('2d');
+let W, H, DPR;
+let mouseX = 0.5, mouseY = 0.5;
+let targetMouseX = 0.5, targetMouseY = 0.5;
+
+function resize(){
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = W * DPR;
+  canvas.height = H * DPR;
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+resize();
+window.addEventListener('resize', resize);
+
+window.addEventListener('mousemove', (e) => {
+  targetMouseX = e.clientX / window.innerWidth;
+  targetMouseY = e.clientY / window.innerHeight;
+});
+
+const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const layers = [
+  { amp: 40, freq: 0.006, speed: 0.008, color: 'rgba(255,178,56,0.20)', yBase: 0.30, width: 1.6 },
+  { amp: 65, freq: 0.004, speed: 0.005, color: 'rgba(255,178,56,0.14)', yBase: 0.52, width: 1.4 },
+  { amp: 30, freq: 0.009, speed: 0.011, color: 'rgba(255,107,74,0.14)', yBase: 0.70, width: 1.2 },
+  { amp: 50, freq: 0.0045, speed: 0.004, color: 'rgba(255,178,56,0.09)', yBase: 0.85, width: 1 },
+];
+
+let t = 0;
+
+function drawWave(layer){
+  ctx.beginPath();
+  ctx.strokeStyle = layer.color;
+  ctx.lineWidth = layer.width;
+  const baseY = H * layer.yBase;
+  const mouseInfluence = (mouseY - 0.5) * 40;
+  for(let x = 0; x <= W; x += 4){
+    const wobble = Math.sin(x * layer.freq + t * layer.speed) * layer.amp;
+    const mouseWave = Math.sin(x * 0.01 + t * 0.02) * (mouseX - 0.5) * 30;
+    const y = baseY + wobble + mouseInfluence + mouseWave;
+    if(x === 0){ ctx.moveTo(x, y); } else { ctx.lineTo(x, y); }
+  }
+  ctx.stroke();
+}
+
+function animate(){
+  ctx.clearRect(0, 0, W, H);
+  mouseX += (targetMouseX - mouseX) * 0.04;
+  mouseY += (targetMouseY - mouseY) * 0.04;
+  layers.forEach(drawWave);
+  t += 1;
+  if(!prefersReduced){
+    requestAnimationFrame(animate);
+  }
+}
+animate();
+if(prefersReduced){
+  // draw a single static frame
+  ctx.clearRect(0,0,W,H);
+  layers.forEach(drawWave);
+}
+
+// ---------- scroll reveal ----------
+const revealEls = document.querySelectorAll('.reveal');
+const revealObserver = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if(entry.isIntersecting){
+      entry.target.classList.add('in-view');
+    }
+  });
+}, { threshold: 0.15 });
+revealEls.forEach(el => revealObserver.observe(el));
+
+// ---------- tuner frequency sync ----------
+const sections = document.querySelectorAll('section[id^="freq-"]');
+const freqLabels = document.querySelectorAll('.tuner-freq span');
+
+const tunerObserver = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if(entry.isIntersecting){
+      const freq = entry.target.id.replace('freq-', '');
+      freqLabels.forEach(label => {
+        label.classList.toggle('active', label.dataset.freq === freq);
+      });
+    }
+  });
+}, { threshold: 0.5 });
+sections.forEach(sec => tunerObserver.observe(sec));
+</script>
+
+</body>
+</html>
